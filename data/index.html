@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart CBX - Power Monitor</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: #0a0e17; color: #fff; padding: 12px; }
+.header { text-align: center; padding: 10px 0; }
+.header h1 { font-size: 22px; color: #ffd700; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.card { background: #141b2d; border-radius: 10px; padding: 14px; border: 1px solid #1e2a42; }
+.card-full { grid-column: span 2; }
+.kwh-value { font-size: 36px; font-weight: bold; }
+.kwh-unit { font-size: 16px; color: #aaa; margin-left: 4px; }
+.progress-bar { width: 100%; height: 8px; background: #1e2a42; border-radius: 4px; margin: 10px 0; overflow: hidden; }
+.progress-fill { height: 100%; background: #00d4ff; border-radius: 4px; transition: width 0.5s; }
+.stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+.stat-box { background: #0d2137; border-radius: 8px; padding: 10px; text-align: center; }
+.stat-label { font-size: 11px; color: #888; }
+.stat-val { font-size: 18px; font-weight: bold; margin-top: 4px; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.metric-box { border: 2px solid; border-radius: 10px; padding: 16px; text-align: center; }
+.metric-box.v { border-color: #07E0; }
+.metric-box.hz { border-color: #FD20; }
+.metric-box.a { border-color: #FFE0; }
+.metric-box.w { border-color: #07FF; }
+.metric-val { font-size: 28px; font-weight: bold; }
+.metric-unit { font-size: 14px; color: #aaa; margin-left: 4px; }
+.status-panel { margin-top: 10px; }
+.status-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1e2a42; }
+.online-dot { width: 10px; height: 10px; background: #0f0; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.sensor-box { border: 2px solid #0f0; border-radius: 8px; padding: 8px 16px; margin: 10px 0; text-align: center; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.ctrl-btn { padding: 16px; border-radius: 10px; text-align: center; font-size: 18px; font-weight: bold; cursor: pointer; border: none; color: #fff; }
+.ctrl-btn.on { background: #0a6e2e; }
+.ctrl-btn.off { background: #333; }
+.timestamp { text-align: center; font-size: 12px; color: #666; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="header"><h1>⚡ Smart CBX</h1></div>
+
+<div class="card card-full">
+  <span class="kwh-value" id="kwh">1475.56</span><span class="kwh-unit">kWh</span>
+  <div class="progress-bar"><div class="progress-fill" id="pbar" style="width:30%"></div></div>
+  <div class="stats">
+    <div class="stat-box"><div class="stat-label">Today</div><div class="stat-val" id="today">3.8 kWh</div></div>
+    <div class="stat-box"><div class="stat-label">Month</div><div class="stat-val" id="month">127.4 kWh</div></div>
+    <div class="stat-box"><div class="stat-label">Cost</div><div class="stat-val" id="cost">241.6k ₫</div></div>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="metric-box v"><span class="metric-val" id="volt">220.4</span><span class="metric-unit">V</span></div>
+  <div class="metric-box hz"><span class="metric-val" id="freq">50.0</span><span class="metric-unit">Hz</span></div>
+  <div class="metric-box a"><span class="metric-val" id="curr">0.3</span><span class="metric-unit">A</span></div>
+  <div class="metric-box w"><span class="metric-val" id="pow">60.8</span><span class="metric-unit">W</span></div>
+</div>
+
+<div class="card status-panel">
+  <div class="status-row"><span><span class="online-dot"></span><b>ONLINE</b></span><span id="ip">IP: 172.20.30.1</span></div>
+  <div class="status-row"><span>WiFi</span><span id="wifi">SmartHome</span></div>
+  <div class="sensor-box"><span>Sensor: </span><span id="sensor" style="color:#0ff">OK</span></div>
+  <div class="controls">
+    <button class="ctrl-btn on" id="cbBtn" onclick="toggle('cb')">CB</button>
+    <button class="ctrl-btn on" id="relayBtn" onclick="toggle('relay')">RELAY</button>
+  </div>
+</div>
+
+<div class="timestamp" id="ts">2025/05/31 - 08:30:21</div>
+
+<script>
+function fetchData() {
+  fetch('/api/data').then(r => r.json()).then(d => {
+    document.getElementById('kwh').textContent = d.kwh;
+    document.getElementById('today').textContent = d.today + ' kWh';
+    document.getElementById('month').textContent = d.month + ' kWh';
+    document.getElementById('cost').textContent = d.cost + 'k ₫';
+    document.getElementById('volt').textContent = d.voltage;
+    document.getElementById('freq').textContent = d.frequency;
+    document.getElementById('curr').textContent = d.current;
+    document.getElementById('pow').textContent = d.power;
+    document.getElementById('pbar').style.width = d.load + '%';
+    document.getElementById('ts').textContent = d.time;
+    document.getElementById('wifi').textContent = d.wifi;
+    document.getElementById('ip').textContent = 'IP: ' + d.ip;
+    var cb = document.getElementById('cbBtn');
+    var rl = document.getElementById('relayBtn');
+    cb.className = 'ctrl-btn ' + (d.cb ? 'on' : 'off');
+    rl.className = 'ctrl-btn ' + (d.relay ? 'on' : 'off');
+  });
+}
+function toggle(sw) {
+  fetch('/api/toggle?sw=' + sw).then(() => fetchData());
+}
+setInterval(fetchData, 2000);
+fetchData();
+</script>
+</body>
+</html>
